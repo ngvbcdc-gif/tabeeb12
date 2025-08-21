@@ -1,0 +1,299 @@
+<!DOCTYPE html>
+<html lang="ar">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>طبيبك الافتراضي</title>
+  <style>
+    body {
+      font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+      background: #000;
+      height: 100vh;
+      margin: 0;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      color: #fff;
+    }
+    .container {
+      background: #111;
+      padding: 40px 50px;
+      border-radius: 15px;
+      width: 460px;
+      box-shadow: 0 8px 20px rgba(255, 255, 255, 0.2);
+      text-align: center;
+    }
+    h1 {
+      margin-bottom: 10px;
+      font-weight: 700;
+      font-size: 28px;
+      color: #fff;
+    }
+    p {
+      font-size: 16px;
+      margin-bottom: 20px;
+      color: #ccc;
+    }
+    .symptoms-list {
+      text-align: right;
+      max-height: 160px;
+      overflow-y: auto;
+      margin-bottom: 20px;
+      border: 1px solid #444;
+      border-radius: 10px;
+      padding: 10px;
+      background: #222;
+    }
+    .symptom-item {
+      display: flex;
+      align-items: center;
+      margin-bottom: 8px;
+    }
+    .symptom-item label {
+      flex-grow: 1;
+      cursor: pointer;
+      user-select: none;
+    }
+    .symptom-item input[type="checkbox"] {
+      margin-left: 10px;
+      cursor: pointer;
+      transform: scale(1.2);
+    }
+    textarea {
+      width: 100%;
+      height: 80px;
+      border-radius: 10px;
+      border: 1px solid #555;
+      background: #222;
+      padding: 12px;
+      font-size: 16px;
+      resize: none;
+      outline: none;
+      box-sizing: border-box;
+      font-family: inherit;
+      color: #eee;
+      margin-bottom: 15px;
+    }
+    textarea::placeholder {
+      color: #777;
+    }
+    button {
+      margin-top: 5px;
+      padding: 15px 30px;
+      font-size: 18px;
+      background-color: #fff;
+      border: none;
+      border-radius: 10px;
+      color: #000;
+      cursor: pointer;
+      font-weight: 600;
+      transition: background-color 0.3s ease;
+      width: 100%;
+    }
+    button:hover {
+      background-color: #ddd;
+    }
+    #result {
+      margin-top: 25px;
+      font-size: 20px;
+      color: #fff;
+      min-height: 60px;
+      font-weight: 600;
+      white-space: pre-line;
+    }
+    #advice {
+      margin-top: 15px;
+      font-size: 16px;
+      color: #bbb;
+      min-height: 40px;
+      font-style: italic;
+    }
+    #nameModal {
+      position: fixed;
+      top: 0; left: 0; right: 0; bottom: 0;
+      background: rgba(0, 0, 0, 0.85);
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      z-index: 10;
+    }
+    #nameModalContent {
+      background: #222;
+      padding: 30px 40px;
+      border-radius: 15px;
+      width: 320px;
+      text-align: center;
+      color: #eee;
+      box-shadow: 0 8px 20px rgba(255,255,255,0.15);
+    }
+    #nameModalContent h2 {
+      margin-bottom: 20px;
+    }
+    #patientNameInput {
+      width: 100%;
+      padding: 12px 15px;
+      font-size: 16px;
+      border-radius: 10px;
+      border: 1px solid #555;
+      outline: none;
+      box-sizing: border-box;
+      margin-bottom: 20px;
+      font-family: inherit;
+      background: #111;
+      color: #eee;
+    }
+    #patientNameInput:focus {
+      border-color: #fff;
+      box-shadow: 0 0 8px #fff;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="nameModal">
+    <div id="nameModalContent">
+      <h2>مرحبًا بك في طبيبك الافتراضي</h2>
+      <p>من فضلك أدخل اسمك للبدء</p>
+      <input type="text" id="patientNameInput" placeholder="اكتب اسمك هنا" />
+      <button onclick="startSession()">ابدأ</button>
+    </div>
+  </div>
+
+  <div class="container" style="display:none;" id="mainContent">
+    <h1>طبيبك الافتراضي</h1>
+    <p id="welcomeMessage"></p>
+
+    <div class="symptoms-list" id="symptomsList">
+      <!-- هنا تظهر الأعراض كخيارات -->
+    </div>
+
+    <p>أو أضف أعراض أخرى تكتبها هنا:</p>
+    <textarea id="customSymptoms" placeholder="اكتب أعراض أخرى إذا لم تجدها في القائمة"></textarea>
+
+    <button onclick="diagnose()">تشخيص</button>
+    <div id="result"></div>
+    <div id="advice"></div>
+  </div>
+
+  <script>
+    let patientName = '';
+
+    const diseases = [
+      {
+        name: "نزلة برد",
+        symptoms: ["سعال", "زكام", "حمى", "رشح", "صداع", "احتقان"],
+        advice: "نصيحة: الراحة وشرب السوائل، واستخدام مسكنات الألم مثل الباراسيتامول."
+      },
+      {
+        name: "إنفلونزا",
+        symptoms: ["حمى", "سعال", "تعب", "صداع", "قشعريرة", "احتقان"],
+        advice: "نصيحة: الراحة، السوائل الدافئة، واستشارة الطبيب إذا تفاقمت الأعراض."
+      },
+      {
+        name: "التهاب الحلق",
+        symptoms: ["ألم في الحلق", "حرقة", "صعوبة في البلع", "حمى"],
+        advice: "نصيحة: الغرغرة بالماء الدافئ مع الملح ومسكنات الألم."
+      },
+      {
+        name: "الصداع النصفي",
+        symptoms: ["صداع", "حساسية للضوء", "غثيان", "دوخة"],
+        advice: "نصيحة: الابتعاد عن المحفزات وأخذ قسط من الراحة."
+      },
+      {
+        name: "التهاب الجيوب الأنفية",
+        symptoms: ["احتقان", "ألم في الوجه", "رأس ثقيل", "رشح"],
+        advice: "نصيحة: استخدام بخاخات الأنف ومضادات الاحتقان حسب استشارة الطبيب."
+      },
+      {
+        name: "الربو",
+        symptoms: ["ضيق تنفس", "سعال", "صفير أثناء التنفس"],
+        advice: "نصيحة: تجنب المهيجات واستخدام أدوية الربو كما وصف الطبيب."
+      },
+    ];
+
+    const allSymptomsSet = new Set();
+    diseases.forEach(disease => {
+      disease.symptoms.forEach(symptom => allSymptomsSet.add(symptom));
+    });
+    const allSymptoms = Array.from(allSymptomsSet).sort();
+
+    function displaySymptoms() {
+      const container = document.getElementById('symptomsList');
+      container.innerHTML = '';
+      allSymptoms.forEach((symptom, index) => {
+        const id = `symptom_${index}`;
+        const div = document.createElement('div');
+        div.className = 'symptom-item';
+        div.innerHTML = `
+          <label for="${id}">${symptom}</label>
+          <input type="checkbox" id="${id}" value="${symptom}" />
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    function startSession() {
+      const input = document.getElementById('patientNameInput').value.trim();
+      if (!input) {
+        alert('يرجى كتابة اسمك للمتابعة');
+        return;
+      }
+      patientName = input;
+      document.getElementById('nameModal').style.display = 'none';
+      document.getElementById('mainContent').style.display = 'block';
+      document.getElementById('welcomeMessage').innerText = `مرحبًا يا ${patientName}، اختر الأعراض من القائمة أو اكتب أعراض أخرى.`;
+      displaySymptoms();
+    }
+
+    function diagnose() {
+      // نأخذ الأعراض المختارة من checkboxes
+      const selectedSymptoms = Array.from(document.querySelectorAll('#symptomsList input[type=checkbox]:checked'))
+        .map(cb => cb.value);
+
+      // نأخذ الأعراض المكتوبة في مربع النص (نقسمها على حسب الفواصل أو الأسطر)
+      const customText = document.getElementById('customSymptoms').value.trim();
+      let customSymptoms = [];
+      if (customText.length > 0) {
+        // نفصل الكلمات حسب الفواصل أو الأسطر، ثم ننظفها
+        customSymptoms = customText.split(/[\n,،]+/).map(s => s.trim()).filter(s => s.length > 0);
+      }
+
+      // ندمج الأعراض كلها في قائمة واحدة
+      const allSelectedSymptoms = [...new Set([...selectedSymptoms, ...customSymptoms])];
+
+      if (allSelectedSymptoms.length === 0) {
+        alert('يرجى اختيار عرض واحد على الأقل أو كتابة أعراض أخرى');
+        return;
+      }
+
+      document.getElementById('result').innerText = 'جاري التشخيص...';
+      document.getElementById('advice').innerText = '';
+
+      setTimeout(() => {
+        let bestMatch = null;
+        let bestMatchCount = 0;
+
+        diseases.forEach(disease => {
+          const matchCount = disease.symptoms.filter(symptom => 
+            allSelectedSymptoms.some(selSymptom => selSymptom.includes(symptom) || symptom.includes(selSymptom))
+          ).length;
+
+          if (matchCount > bestMatchCount) {
+            bestMatchCount = matchCount;
+            bestMatch = disease;
+          }
+        });
+
+        if (bestMatch && bestMatchCount > 0) {
+          document.getElementById('result').innerText = `تشخيص مبدئي: ${bestMatch.name}، ${patientName}. يرجى مراجعة طبيب مختص.`;
+          document.getElementById('advice').innerText = bestMatch.advice;
+        } else {
+          document.getElementById('result').innerText = `عذرًا يا ${patientName}، لم أتمكن من تحديد الحالة بناءً على الأعراض المدخلة. يرجى مراجعة طبيب مختص.`;
+          document.getElementById('advice').innerText = '';
+        }
+      }, 1500);
+    }
+  </script>
+
+</body>
+</html>
